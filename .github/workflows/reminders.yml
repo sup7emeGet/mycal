@@ -1,0 +1,24 @@
+name: MyCal Reminders
+
+on:
+  schedule:
+    - cron: '30 16 * * *' # Roz raat 10:00 PM IST (Night Check-in)
+    - cron: '0 * * * *'   # Har ghante (Upcoming Events & Deadlines)
+  workflow_dispatch:       # Manual test button
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node scripts/remind.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REMINDER_EMAIL: ${{ secrets.REMINDER_EMAIL }}
+          
