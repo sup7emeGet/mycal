@@ -126,7 +126,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       },
     ]
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`
     const response = await fetch(geminiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -162,7 +162,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       return
     }
 
-    res.status(200).json({ reply, model: 'gemini-2.5-flash' })
+    res.status(200).json({ reply, model: 'gemini-3.5-flash-lite' })
   } catch (err) {
     res.status(500).json({
       error: err instanceof Error ? err.message : 'Unexpected server error',
