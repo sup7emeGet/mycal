@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.sup7emeget.mycal.apk",
+        "sha256_cert_fingerprints": ["1A:4A:04:2E:94:BB:98:BA:C3:09:9B:A9:0F:27:F6:10:54:8F:5A:CC:E6:6C:2B:29:EE:B8:B8:12:18:D1:93:75"]
+      }
+    }]
