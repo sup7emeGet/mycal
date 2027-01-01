@@ -21,4 +21,5 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           REMINDER_EMAIL: ${{ secrets.REMINDER_EMAIL }}
+          MYCAL_OWNER_USER_ID: ${{ secrets.MYCAL_OWNER_USER_ID }}
           

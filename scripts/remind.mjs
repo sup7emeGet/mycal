@@ -5,7 +5,13 @@ const {
   RESEND_API_KEY,
   REMINDER_EMAIL,
   GITHUB_EVENT_NAME,
+  MYCAL_OWNER_USER_ID,
 } = process.env;
+
+const ownerUserId = MYCAL_OWNER_USER_ID?.trim();
+const ownerFilter = ownerUserId
+  ? `&user_id=eq.${encodeURIComponent(ownerUserId)}`
+  : '';
 
 const APP_URL = 'https://mycal-kappa.vercel.app';
 const isManualTest = GITHUB_EVENT_NAME === 'workflow_dispatch';
@@ -56,7 +62,7 @@ async function checkNightCheckin() {
   if (!(hh === 22 && mm < 25) && !isManualTest) return;
 
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/daily_notes?note_date=eq.${today}&select=night_reflection`,
+    `${SUPABASE_URL}/rest/v1/daily_notes?note_date=eq.${today}${ownerFilter}&select=night_reflection`,
     { headers: sbHeaders }
   );
   const notes = await res.json();
@@ -75,7 +81,7 @@ async function checkNightCheckin() {
 
 async function checkEvents() {
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/events?event_date=eq.${today}&reminded=eq.false&select=*`,
+    `${SUPABASE_URL}/rest/v1/events?event_date=eq.${today}&reminded=eq.false${ownerFilter}&select=*`,
     { headers: sbHeaders }
   );
   const events = await res.json();

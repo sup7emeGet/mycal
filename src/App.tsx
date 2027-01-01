@@ -90,6 +90,9 @@ function makeEmptyDraft(
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null)
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(() =>
+    window.location.hash.includes('type=recovery'),
+  )
   const [authLoading, setAuthLoading] = useState(true)
 
   // Preferences & navigation
@@ -174,9 +177,13 @@ export function App() {
     })
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true)
+      }
       setSession(nextSession)
       if (!nextSession) {
+        setIsPasswordRecovery(false)
         setEvents([])
         setDailyNotes([])
         setTasks([])
@@ -907,7 +914,19 @@ export function App() {
     )
   }
 
-  // Private "Only Me" Auth Gate
+  // Auth Gate (password recovery takes priority over active session)
+  if (isPasswordRecovery) {
+    return (
+      <AuthScreen
+        initialMode="recovery"
+        onRecoveryDone={() => {
+          setIsPasswordRecovery(false)
+          window.history.replaceState(null, '', window.location.pathname)
+        }}
+      />
+    )
+  }
+
   if (!session) {
     return <AuthScreen />
   }
