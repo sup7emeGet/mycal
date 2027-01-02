@@ -67,6 +67,7 @@ interface NightCheckinModalProps {
     audioBlob?: Blob | null
     audioDuration?: number
   }) => Promise<void>
+  hasMediaBackground?: boolean
 }
 
 export function NightCheckinModal({
@@ -77,6 +78,7 @@ export function NightCheckinModal({
   existingNote,
   onClose,
   onSave,
+  hasMediaBackground = false,
 }: NightCheckinModalProps) {
   const strings = I18N[language]
 
@@ -170,7 +172,11 @@ export function NightCheckinModal({
       onClick={onClose}
     >
       <div
-        className="relative max-h-[92vh] w-full max-w-lg animate-modal-in overflow-y-auto rounded-3xl border border-indigo-400/30 bg-gradient-to-b from-[#1f1e30] to-[#191a1d] p-5 shadow-2xl shadow-black/60 sm:p-6"
+        className={`relative max-h-[92vh] w-full max-w-lg animate-modal-in overflow-y-auto rounded-3xl border border-indigo-400/30 p-5 shadow-2xl shadow-black/60 sm:p-6 ${
+          hasMediaBackground
+            ? 'bg-gradient-to-b from-[#1f1e30]/85 to-[#191a1d]/85 backdrop-blur-md'
+            : 'bg-gradient-to-b from-[#1f1e30] to-[#191a1d]'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Row: Badge + Language Switcher + Close */}

@@ -26,6 +26,7 @@ interface TopBarProps {
   onOpenNightCheckin: () => void
   nightCheckinPending: boolean
   onOpenSettings: () => void
+  hasMediaBackground: boolean
 }
 
 export function TopBar({
@@ -43,11 +44,16 @@ export function TopBar({
   onOpenNightCheckin,
   nightCheckinPending,
   onOpenSettings,
+  hasMediaBackground,
 }: TopBarProps) {
   const strings = I18N[language]
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#3c4043]/70 bg-[#1e1f20]/95 backdrop-blur-md">
+    <header
+      className={`sticky top-0 z-30 border-b border-[#3c4043]/70 backdrop-blur-md ${
+        hasMediaBackground ? 'bg-[#1e1f20]/75' : 'bg-[#1e1f20]/95'
+      }`}
+    >
       <div className="flex flex-wrap items-center gap-2 px-2.5 py-2 sm:px-4 md:flex-nowrap md:gap-3">
         {/* Left: Menu + Brand */}
         <div className="flex items-center gap-1.5 sm:gap-2.5">

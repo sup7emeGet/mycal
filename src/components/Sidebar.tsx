@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
+import { getIndianHolidaysForDate } from '../data/indianHolidays'
 import { CATEGORIES } from '../lib/constants'
 import {
   addMonths,
@@ -23,6 +24,8 @@ interface SidebarProps {
     tasksDone: number
     tasksTotal: number
   }
+  showIndianHolidays: boolean
+  hasMediaBackground: boolean
 }
 
 const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -38,6 +41,8 @@ export function Sidebar({
   eventDates,
   noteDates,
   todaySummary,
+  showIndianHolidays,
+  hasMediaBackground,
 }: SidebarProps) {
   const [miniMonth, setMiniMonth] = useState<Date>(() => new Date())
   const todayStr = todayDateStr()
@@ -49,7 +54,13 @@ export function Sidebar({
   })
 
   const content = (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-[#3c4043]/60 bg-[#1e1f20] px-3 py-4 text-[#e3e3e3]">
+    <aside
+      className={`flex h-full w-64 shrink-0 flex-col border-r border-[#3c4043]/60 px-3 py-4 text-[#e3e3e3] ${
+        hasMediaBackground
+          ? 'bg-[#1e1f20]/75 backdrop-blur-md'
+          : 'bg-[#1e1f20]'
+      }`}
+    >
       {/* Mobile close row */}
       <div className="mb-3 flex items-center justify-between md:hidden">
         <div className="flex items-center gap-2">
@@ -113,7 +124,9 @@ export function Sidebar({
           {WEEKDAY_INITIALS.map((label, i) => (
             <div
               key={`${label}-${i}`}
-              className="py-1 text-[11px] font-medium text-[#9aa0a6]"
+              className={`py-1 text-[11px] font-medium ${
+                i === 0 ? 'font-semibold text-[#f28b82]' : 'text-[#9aa0a6]'
+              }`}
             >
               {label}
             </div>
@@ -121,11 +134,14 @@ export function Sidebar({
 
           {miniDays.map((day) => {
             const dateStr = toDateStr(day)
+            const isSunday = day.getDay() === 0
             const inCurrentMonth = day.getMonth() === miniMonth.getMonth()
             const isToday = dateStr === todayStr
             const isSelected = dateStr === selectedDate
             const hasEvent = eventDates.has(dateStr)
             const hasNote = noteDates.has(dateStr)
+            const hasHoliday =
+              showIndianHolidays && getIndianHolidaysForDate(dateStr).length > 0
 
             return (
               <button
@@ -140,14 +156,21 @@ export function Sidebar({
                     ? 'bg-[#8ab4f8] font-semibold text-[#131314]'
                     : isSelected
                       ? 'bg-[#8ab4f8]/20 font-medium text-[#8ab4f8] ring-1 ring-[#8ab4f8]/60'
-                      : inCurrentMonth
-                        ? 'text-[#e3e3e3] hover:bg-[#282a2c]'
-                        : 'text-[#6b7075] hover:bg-[#282a2c]/60'
+                      : isSunday
+                        ? inCurrentMonth
+                          ? 'text-[#f28b82] hover:bg-rose-500/15'
+                          : 'text-[#f28b82]/45 hover:bg-rose-500/10'
+                        : inCurrentMonth
+                          ? 'text-[#e3e3e3] hover:bg-[#282a2c]'
+                          : 'text-[#6b7075] hover:bg-[#282a2c]/60'
                 }`}
               >
                 <span className="leading-none">{day.getDate()}</span>
-                {(hasEvent || hasNote) && !isToday && (
+                {(hasEvent || hasNote || hasHoliday) && !isToday && (
                   <span className="mt-0.5 flex gap-0.5">
+                    {hasHoliday && (
+                      <span className="h-1 w-1 rounded-full bg-emerald-400" />
+                    )}
                     {hasEvent && (
                       <span className="h-1 w-1 rounded-full bg-[#8ab4f8]" />
                     )}

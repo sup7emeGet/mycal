@@ -55,6 +55,9 @@ export const STORAGE_KEYS = {
   language: 'mycal_language',
   agniPosition: 'mycal_agni_position',
   sidebarOpen: 'mycal_sidebar_open',
+  themePreset: 'mycal_theme_preset',
+  themeScrim: 'mycal_theme_scrim',
+  showIndianHolidays: 'mycal_show_indian_holidays',
 }
 
 export const VOICE_BUCKET = 'voice-notes'

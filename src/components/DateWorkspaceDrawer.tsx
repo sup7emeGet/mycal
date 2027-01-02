@@ -19,6 +19,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
+import {
+  getHolidayCardClasses,
+  getIndianHolidaysForDate,
+} from '../data/indianHolidays'
 import { CATEGORIES, MOOD_EMOJI_MAP } from '../lib/constants'
 import {
   formatDuration,
@@ -68,6 +72,8 @@ interface DateWorkspaceDrawerProps {
   onEditEvent: (occ: CalendarEventOccurrence) => void
   onDeleteEvent: (eventId: string) => Promise<void>
   onOpenNightCheckin: () => void
+  showIndianHolidays: boolean
+  hasMediaBackground: boolean
 }
 
 export function DateWorkspaceDrawer({
@@ -89,6 +95,8 @@ export function DateWorkspaceDrawer({
   onEditEvent,
   onDeleteEvent,
   onOpenNightCheckin,
+  showIndianHolidays,
+  hasMediaBackground,
 }: DateWorkspaceDrawerProps) {
   const strings = I18N[language]
 
@@ -193,6 +201,7 @@ export function DateWorkspaceDrawer({
   if (!open) return null
 
   const doneTasks = tasks.filter((t) => t.completed).length
+  const holidays = showIndianHolidays ? getIndianHolidaysForDate(dateStr) : []
   const moodKey = note?.mood as MoodKey | undefined
   const moodLabel =
     moodKey && strings.moods[moodKey] ? strings.moods[moodKey] : note?.mood
@@ -227,7 +236,13 @@ export function DateWorkspaceDrawer({
       />
 
       {/* Slide-over panel */}
-      <aside className="relative z-10 flex h-full w-full max-w-[520px] animate-drawer-in flex-col border-l border-[#3c4043] bg-[#1e1f20] text-[#e3e3e3] shadow-2xl">
+      <aside
+        className={`relative z-10 flex h-full w-full max-w-[520px] animate-drawer-in flex-col border-l border-[#3c4043] text-[#e3e3e3] shadow-2xl ${
+          hasMediaBackground
+            ? 'bg-[#1e1f20]/82 backdrop-blur-md'
+            : 'bg-[#1e1f20]'
+        }`}
+      >
         {/* 1. Top Header — Pure Din Ki Summary */}
         <div className="border-b border-[#3c4043]/80 bg-[#131314]/80 px-5 py-4">
           <div className="flex items-start justify-between gap-3">
@@ -308,6 +323,34 @@ export function DateWorkspaceDrawer({
 
         {/* Scrollable Sections */}
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
+          {/* Read-only Indian Holidays / Festivals / Observances */}
+          {holidays.length > 0 && (
+            <section className="space-y-2">
+              {holidays.map((h) => (
+                <div
+                  key={`drawer-h-${h.date}-${h.name}`}
+                  className={`rounded-2xl border p-3.5 ${getHolidayCardClasses(h.kind)}`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-sm font-semibold">
+                      <span className="text-base leading-none">{h.emoji}</span>
+                      <span>{h.name}</span>
+                    </div>
+                    <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wide opacity-90">
+                      {h.badge}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed opacity-85">
+                    {h.description}
+                  </p>
+                  <p className="mt-1 text-[10px] opacity-60">
+                    Standard Indian Calendar • Read-only (no reminders sent)
+                  </p>
+                </div>
+              ))}
+            </section>
+          )}
+
           {/* 2. Daily Notes */}
           <section className="rounded-2xl border border-[#3c4043]/70 bg-[#131314]/70 p-4">
             <div className="mb-3 flex items-center justify-between gap-2">

@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, Bell, FileText, Repeat } from 'lucide-react'
 import {
+  getHolidayPillClasses,
+  getIndianHolidaysForDate,
+} from '../data/indianHolidays'
+import {
   formatTime12h,
   getWeekDays,
   hexToRgba,
@@ -25,6 +29,8 @@ interface TimeGridViewProps {
   onSelectDate: (dateStr: string) => void
   onSlotClick: (dateStr: string, startTime: string, endTime: string) => void
   onEditEvent: (occ: CalendarEventOccurrence) => void
+  showIndianHolidays: boolean
+  hasMediaBackground: boolean
 }
 
 const HOUR_HEIGHT = 60
@@ -46,6 +52,8 @@ export function TimeGridView({
   onSelectDate,
   onSlotClick,
   onEditEvent,
+  showIndianHolidays,
+  hasMediaBackground,
 }: TimeGridViewProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const [now, setNow] = useState(() => new Date())
@@ -71,9 +79,19 @@ export function TimeGridView({
   }, [mode])
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#131314]">
+    <div
+      className={`flex h-full min-h-0 flex-col ${
+        hasMediaBackground
+          ? 'bg-[#131314]/55 backdrop-blur-sm'
+          : 'bg-[#131314]'
+      }`}
+    >
       {/* Day Header Row */}
-      <div className="flex border-b border-[#3c4043]/80 bg-[#1e1f20]/70">
+      <div
+        className={`flex border-b border-[#3c4043]/80 ${
+          hasMediaBackground ? 'bg-[#1e1f20]/70' : 'bg-[#1e1f20]/70'
+        }`}
+      >
         {/* Gutter for time labels */}
         <div className="w-14 shrink-0 border-r border-[#3c4043]/50 sm:w-16" />
 
@@ -84,8 +102,12 @@ export function TimeGridView({
         >
           {days.map((day) => {
             const dateStr = toDateStr(day)
+            const isSunday = day.getDay() === 0
             const isToday = dateStr === todayStr
             const isSelected = dateStr === selectedDate
+            const holidays = showIndianHolidays
+              ? getIndianHolidaysForDate(dateStr)
+              : []
             const note = notesByDate[dateStr]
             const hasNote = Boolean(
               note?.summary?.trim() ||
@@ -101,14 +123,22 @@ export function TimeGridView({
                 key={dateStr}
                 type="button"
                 onClick={() => onSelectDate(dateStr)}
-                className={`flex flex-col items-center justify-center gap-0.5 border-r border-[#3c4043]/40 px-1 py-2 text-center transition last:border-r-0 hover:bg-[#282a2c]/80 ${
-                  isSelected ? 'bg-[#8ab4f8]/8' : ''
+                className={`flex flex-col items-center justify-center gap-0.5 border-r border-[#3c4043]/40 px-1 py-2 text-center transition last:border-r-0 ${
+                  isSelected
+                    ? 'bg-[#8ab4f8]/10'
+                    : isSunday
+                      ? 'bg-rose-500/[0.09] hover:bg-rose-500/[0.15]'
+                      : 'hover:bg-[#282a2c]/80'
                 }`}
                 title="Open daily notes & summary"
               >
                 <span
                   className={`text-[10px] font-medium uppercase tracking-wider sm:text-[11px] ${
-                    isToday ? 'text-[#8ab4f8]' : 'text-[#9aa0a6]'
+                    isToday
+                      ? 'text-[#8ab4f8]'
+                      : isSunday
+                        ? 'font-semibold text-[#f28b82]'
+                        : 'text-[#9aa0a6]'
                   }`}
                 >
                   {day.toLocaleDateString('en-US', {
@@ -120,7 +150,9 @@ export function TimeGridView({
                     className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium sm:h-8 sm:w-8 sm:text-base ${
                       isToday
                         ? 'bg-[#8ab4f8] font-semibold text-[#131314]'
-                        : 'text-[#e3e3e3]'
+                        : isSunday
+                          ? 'font-semibold text-[#f28b82]'
+                          : 'text-[#e3e3e3]'
                     }`}
                   >
                     {day.getDate()}
@@ -132,6 +164,28 @@ export function TimeGridView({
                     />
                   )}
                 </div>
+
+                {/* Read-only Holiday Pills in Week / Day Header */}
+                {holidays.length > 0 && (
+                  <div className="mt-0.5 flex max-w-full flex-wrap items-center justify-center gap-1 px-0.5">
+                    {holidays.slice(0, mode === 'day' ? 4 : 1).map((h) => (
+                      <span
+                        key={`hd-${h.date}-${h.name}`}
+                        className={`max-w-full truncate rounded-md px-1.5 py-0.5 text-[9px] font-medium leading-none sm:text-[10px] ${getHolidayPillClasses(h.kind)}`}
+                        title={`${h.emoji} ${h.name} — ${h.badge}`}
+                      >
+                        {h.emoji} {h.name}
+                        {mode === 'day' ? ` · ${h.badge}` : ''}
+                      </span>
+                    ))}
+                    {mode === 'week' && holidays.length > 1 && (
+                      <span className="text-[9px] text-[#9aa0a6]">
+                        +{holidays.length - 1}
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 {mode === 'day' && (
                   <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#9aa0a6]">
                     <FileText className="h-3 w-3 text-amber-300" />
@@ -152,7 +206,11 @@ export function TimeGridView({
           style={{ height: `${HOUR_HEIGHT * 24}px` }}
         >
           {/* Time Labels Column */}
-          <div className="relative w-14 shrink-0 border-r border-[#3c4043]/60 bg-[#131314] sm:w-16">
+          <div
+            className={`relative w-14 shrink-0 border-r border-[#3c4043]/60 sm:w-16 ${
+              hasMediaBackground ? 'bg-[#131314]/50' : 'bg-[#131314]'
+            }`}
+          >
             {HOURS.map((hour) => (
               <div
                 key={hour}
@@ -176,6 +234,7 @@ export function TimeGridView({
           >
             {days.map((day) => {
               const dateStr = toDateStr(day)
+              const isSunday = day.getDay() === 0
               const isToday = dateStr === todayStr
               const dayEvents = occurrencesByDate[dateStr] ?? []
               const positioned = layoutDayEvents(dayEvents, HOUR_HEIGHT)
@@ -183,7 +242,13 @@ export function TimeGridView({
               return (
                 <div
                   key={dateStr}
-                  className="relative border-r border-[#3c4043]/50 last:border-r-0"
+                  className={`relative border-r border-[#3c4043]/50 last:border-r-0 ${
+                    isSunday
+                      ? hasMediaBackground
+                        ? 'bg-rose-500/[0.08]'
+                        : 'bg-rose-500/[0.05]'
+                      : ''
+                  }`}
                 >
                   {/* Clickable Hour Slots */}
                   {HOURS.map((hour) => (
@@ -198,7 +263,11 @@ export function TimeGridView({
                           minutesToTime(Math.min(23 * 60 + 59, (hour + 1) * 60)),
                         )
                       }
-                      className="border-b border-[#3c4043]/40 transition hover:bg-[#282a2c]/50"
+                      className={`border-b border-[#3c4043]/40 transition ${
+                        isSunday
+                          ? 'hover:bg-rose-500/[0.12]'
+                          : 'hover:bg-[#282a2c]/50'
+                      }`}
                       style={{ height: `${HOUR_HEIGHT}px` }}
                     />
                   ))}
@@ -234,7 +303,7 @@ export function TimeGridView({
                           height: `${heightPx}px`,
                           left: `calc(${leftPct}% + 2px)`,
                           width: `calc(${widthPct}% - 4px)`,
-                          backgroundColor: hexToRgba(color, 0.24),
+                          backgroundColor: hexToRgba(color, 0.26),
                           borderLeft: `3px solid ${color}`,
                           color: '#e3e3e3',
                         }}

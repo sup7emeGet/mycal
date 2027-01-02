@@ -39,7 +39,10 @@ export function AuthScreen({
   const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
-    setMode(initialMode)
+    const id = window.setTimeout(() => {
+      setMode(initialMode)
+    }, 0)
+    return () => window.clearTimeout(id)
   }, [initialMode])
 
   const switchMode = (nextMode: AuthMode, keepNotice = false) => {

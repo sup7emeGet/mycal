@@ -26,6 +26,7 @@ interface EventModalProps {
   onClose: () => void
   onSave: (draft: EventDraft) => Promise<void>
   onDelete?: (eventId: string) => Promise<void>
+  hasMediaBackground?: boolean
 }
 
 export function EventModal({
@@ -34,6 +35,7 @@ export function EventModal({
   onClose,
   onSave,
   onDelete,
+  hasMediaBackground = false,
 }: EventModalProps) {
   const [draft, setDraft] = useState<EventDraft>(initialDraft)
   const [customColorTouched, setCustomColorTouched] = useState(Boolean(initialDraft.id))
@@ -96,7 +98,11 @@ export function EventModal({
       onClick={onClose}
     >
       <div
-        className="max-h-[92vh] w-full max-w-lg animate-modal-in overflow-y-auto rounded-3xl border border-[#3c4043] bg-[#1e1f20] p-5 shadow-2xl sm:p-6"
+        className={`max-h-[92vh] w-full max-w-lg animate-modal-in overflow-y-auto rounded-3xl border border-[#3c4043] p-5 shadow-2xl sm:p-6 ${
+          hasMediaBackground
+            ? 'bg-[#1e1f20]/85 backdrop-blur-md'
+            : 'bg-[#1e1f20]'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

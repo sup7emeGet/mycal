@@ -3,6 +3,8 @@ import type { Session } from '@supabase/supabase-js'
 import { Loader2 } from 'lucide-react'
 import { AgniAssistant } from './components/AgniAssistant'
 import { AuthScreen } from './components/AuthScreen'
+import { BackgroundLayer } from './components/BackgroundLayer'
+import type { ActiveBackground } from './components/BackgroundLayer'
 import { DateWorkspaceDrawer } from './components/DateWorkspaceDrawer'
 import { EventModal } from './components/EventModal'
 import { MonthView } from './components/MonthView'
@@ -41,6 +43,15 @@ import {
 } from './lib/dates'
 import { I18N, LANGUAGE_LIST } from './lib/i18n'
 import { supabase } from './lib/supabase'
+import {
+  clampScrimOpacity,
+  DEFAULT_SCRIM_OPACITY,
+  deleteCustomBackground,
+  loadCustomBackground,
+  saveCustomBackground,
+  THEME_PRESETS,
+} from './lib/themeStorage'
+import type { StoredCustomMedia, ThemePreset } from './lib/themeStorage'
 import type {
   AgniExpression,
   AgniReaction,
@@ -66,6 +77,44 @@ function loadInitialLanguage(): LanguageCode {
     // ignore storage errors
   }
   return 'hinglish'
+}
+
+const VALID_PRESETS: ThemePreset[] = [
+  'default',
+  'anime-scenery',
+  'clover-sky',
+  'custom',
+]
+
+function loadInitialThemePreset(): ThemePreset {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEYS.themePreset)
+    if (saved && VALID_PRESETS.includes(saved as ThemePreset)) {
+      return saved as ThemePreset
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'default'
+}
+
+function loadInitialScrimOpacity(): number {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.themeScrim)
+    if (raw !== null) return clampScrimOpacity(Number(raw))
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_SCRIM_OPACITY
+}
+
+function loadInitialShowHolidays(): boolean {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.showIndianHolidays)
+    return raw === null ? true : raw === 'true'
+  } catch {
+    return true
+  }
 }
 
 function makeEmptyDraft(
@@ -97,6 +146,19 @@ export function App() {
 
   // Preferences & navigation
   const [language, setLanguage] = useState<LanguageCode>(loadInitialLanguage)
+  const [themePreset, setThemePreset] = useState<ThemePreset>(
+    loadInitialThemePreset,
+  )
+  const [scrimOpacity, setScrimOpacity] = useState<number>(
+    loadInitialScrimOpacity,
+  )
+  const [showIndianHolidays, setShowIndianHolidays] = useState<boolean>(
+    loadInitialShowHolidays,
+  )
+  const [customMedia, setCustomMedia] = useState<StoredCustomMedia | null>(null)
+  const [customMediaUrl, setCustomMediaUrl] = useState<string | null>(null)
+  const [mediaError, setMediaError] = useState<string | null>(null)
+  const customMediaUrlRef = useRef<string | null>(null)
   const [viewMode, setViewMode] = useState<ViewMode>('month')
   const [currentDate, setCurrentDate] = useState<Date>(() => new Date())
   const [selectedDate, setSelectedDate] = useState<string>(() => todayDateStr())
@@ -209,6 +271,125 @@ export function App() {
       // ignore storage errors
     }
   }, [])
+
+  // Load any saved custom background blob from IndexedDB on mount
+  useEffect(() => {
+    let active = true
+    void loadCustomBackground().then((record) => {
+      if (!active || !record) return
+      if (customMediaUrlRef.current) {
+        URL.revokeObjectURL(customMediaUrlRef.current)
+      }
+      const nextUrl = URL.createObjectURL(record.blob)
+      customMediaUrlRef.current = nextUrl
+      setCustomMedia(record)
+      setCustomMediaUrl(nextUrl)
+    })
+    return () => {
+      active = false
+      if (customMediaUrlRef.current) {
+        URL.revokeObjectURL(customMediaUrlRef.current)
+        customMediaUrlRef.current = null
+      }
+    }
+  }, [])
+
+  const handleThemePresetChange = useCallback((preset: ThemePreset) => {
+    setThemePreset(preset)
+    setMediaError(null)
+    try {
+      localStorage.setItem(STORAGE_KEYS.themePreset, preset)
+    } catch {
+      // ignore storage errors
+    }
+  }, [])
+
+  const handleScrimOpacityChange = useCallback((value: number) => {
+    const clamped = clampScrimOpacity(value)
+    setScrimOpacity(clamped)
+    try {
+      localStorage.setItem(STORAGE_KEYS.themeScrim, String(clamped))
+    } catch {
+      // ignore storage errors
+    }
+  }, [])
+
+  const handleToggleIndianHolidays = useCallback((show: boolean) => {
+    setShowIndianHolidays(show)
+    try {
+      localStorage.setItem(STORAGE_KEYS.showIndianHolidays, String(show))
+    } catch {
+      // ignore storage errors
+    }
+  }, [])
+
+  const handleUploadCustomMedia = useCallback(async (file: File) => {
+    const saved = await saveCustomBackground(file)
+    if (customMediaUrlRef.current) {
+      URL.revokeObjectURL(customMediaUrlRef.current)
+    }
+    const nextUrl = URL.createObjectURL(saved.blob)
+    customMediaUrlRef.current = nextUrl
+    setCustomMedia(saved)
+    setCustomMediaUrl(nextUrl)
+    setThemePreset('custom')
+    setMediaError(null)
+    try {
+      localStorage.setItem(STORAGE_KEYS.themePreset, 'custom')
+    } catch {
+      // ignore storage errors
+    }
+    triggerToast('Custom background saved locally!')
+  }, [triggerToast])
+
+  const handleResetCustomMedia = useCallback(async () => {
+    await deleteCustomBackground()
+    if (customMediaUrlRef.current) {
+      URL.revokeObjectURL(customMediaUrlRef.current)
+      customMediaUrlRef.current = null
+    }
+    setCustomMedia(null)
+    setCustomMediaUrl(null)
+    setThemePreset('default')
+    setMediaError(null)
+    try {
+      localStorage.setItem(STORAGE_KEYS.themePreset, 'default')
+    } catch {
+      // ignore storage errors
+    }
+    triggerToast('Background reset to Default Dark')
+  }, [triggerToast])
+
+  const activeBackground: ActiveBackground | null = useMemo(() => {
+    if (themePreset === 'default') return null
+    if (themePreset === 'custom') {
+      if (!customMedia || !customMediaUrl) return null
+      return {
+        kind: customMedia.mimeType.startsWith('video/') ? 'video' : 'image',
+        src: customMediaUrl,
+      }
+    }
+    const found = THEME_PRESETS.find((p) => p.id === themePreset)
+    if (found?.src && found.mediaType === 'video') {
+      return { kind: 'video', src: found.src }
+    }
+    return null
+  }, [themePreset, customMedia, customMediaUrl])
+
+  const hasMediaBackground = Boolean(activeBackground)
+
+  const handleBackgroundMediaError = useCallback(() => {
+    if (themePreset === 'anime-scenery' || themePreset === 'clover-sky') {
+      const preset = THEME_PRESETS.find((p) => p.id === themePreset)
+      setMediaError(
+        `Could not load ${preset?.src ?? 'preset video'}. Place the .mp4 inside public/themes/ or upload a Custom Media file.`,
+      )
+    } else if (themePreset === 'custom') {
+      setMediaError(
+        'Could not play this custom media file. Try another .jpg, .png, .webp, .gif, .mp4, or .webm.',
+      )
+    }
+  }, [themePreset])
 
   // Persist sidebar toggle on desktop
   const handleToggleSidebar = useCallback(() => {
@@ -918,6 +1099,7 @@ export function App() {
   if (isPasswordRecovery) {
     return (
       <AuthScreen
+        key="recovery"
         initialMode="recovery"
         onRecoveryDone={() => {
           setIsPasswordRecovery(false)
@@ -928,92 +1110,112 @@ export function App() {
   }
 
   if (!session) {
-    return <AuthScreen />
+    return <AuthScreen key="auth" />
   }
 
   return (
-    <div className="flex h-screen w-full flex-col overflow-hidden bg-[#131314] text-[#e3e3e3]">
-      <TopBar
-        title={headerTitle}
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        onToday={handleToday}
-        onPrev={handlePrev}
-        onNext={handleNext}
-        onToggleSidebar={handleToggleSidebar}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        language={language}
-        onLanguageChange={handleLanguageChange}
-        onOpenNightCheckin={() => setNightModalOpen(true)}
-        nightCheckinPending={inNightWindow && !nightCheckinDone}
-        onOpenSettings={() => setSettingsOpen(true)}
+    <div
+      className={`relative flex h-screen w-full flex-col overflow-hidden text-[#e3e3e3] ${
+        hasMediaBackground ? 'bg-transparent' : 'bg-[#131314]'
+      }`}
+    >
+      {/* Optional full-screen Photo / GIF / Muted Looping Video Background */}
+      <BackgroundLayer
+        background={activeBackground}
+        scrimOpacity={scrimOpacity}
+        onMediaError={handleBackgroundMediaError}
       />
 
-      {/* Automatic 10 PM – 12 AM Night Check-in Banner */}
-      {showNightBanner && (
-        <NightCheckinBanner
+      <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
+        <TopBar
+          title={headerTitle}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          onToday={handleToday}
+          onPrev={handlePrev}
+          onNext={handleNext}
+          onToggleSidebar={handleToggleSidebar}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
           language={language}
-          onStart={() => setNightModalOpen(true)}
-          onDismiss={() => setNightBannerDismissed(true)}
-        />
-      )}
-
-      {/* Main Workspace */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <Sidebar
-          open={sidebarOpen}
-          onCloseMobile={() => {
-            if (window.innerWidth < 768) setSidebarOpen(false)
-          }}
-          selectedDate={selectedDate}
-          onSelectDate={handleSelectDate}
-          onCreateEvent={() => openCreateEvent(selectedDate)}
-          visibleCategories={visibleCategories}
-          onToggleCategory={handleToggleCategory}
-          eventDates={eventDates}
-          noteDates={noteDates}
-          todaySummary={{
-            events: todayEvents.length,
-            tasksDone: todayCompletedTasks.length,
-            tasksTotal: todayTasks.length,
-          }}
+          onLanguageChange={handleLanguageChange}
+          onOpenNightCheckin={() => setNightModalOpen(true)}
+          nightCheckinPending={inNightWindow && !nightCheckinDone}
+          onOpenSettings={() => setSettingsOpen(true)}
+          hasMediaBackground={hasMediaBackground}
         />
 
-        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          {dataLoading && events.length === 0 && dailyNotes.length === 0 && (
-            <div className="pointer-events-none absolute right-4 top-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-[#3c4043] bg-[#1e1f20]/90 px-3 py-1 text-xs text-[#9aa0a6]">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#8ab4f8]" />
-              <span>Syncing…</span>
-            </div>
-          )}
+        {/* Automatic 10 PM – 12 AM Night Check-in Banner */}
+        {showNightBanner && (
+          <NightCheckinBanner
+            language={language}
+            onStart={() => setNightModalOpen(true)}
+            onDismiss={() => setNightBannerDismissed(true)}
+          />
+        )}
 
-          {viewMode === 'month' ? (
-            <MonthView
-              currentDate={currentDate}
-              selectedDate={selectedDate}
-              occurrencesByDate={occurrencesByDate}
-              notesByDate={notesByDate}
-              tasksByDate={tasksByDate}
-              onSelectDate={handleSelectDate}
-              onEditEvent={openEditEvent}
-            />
-          ) : (
-            <TimeGridView
-              mode={viewMode}
-              currentDate={currentDate}
-              selectedDate={selectedDate}
-              occurrencesByDate={occurrencesByDate}
-              notesByDate={notesByDate}
-              tasksByDate={tasksByDate}
-              onSelectDate={handleSelectDate}
-              onSlotClick={(dateStr, startTime, endTime) =>
-                openCreateEvent(dateStr, startTime, endTime)
-              }
-              onEditEvent={openEditEvent}
-            />
-          )}
-        </main>
+        {/* Main Workspace */}
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <Sidebar
+            open={sidebarOpen}
+            onCloseMobile={() => {
+              if (window.innerWidth < 768) setSidebarOpen(false)
+            }}
+            selectedDate={selectedDate}
+            onSelectDate={handleSelectDate}
+            onCreateEvent={() => openCreateEvent(selectedDate)}
+            visibleCategories={visibleCategories}
+            onToggleCategory={handleToggleCategory}
+            eventDates={eventDates}
+            noteDates={noteDates}
+            todaySummary={{
+              events: todayEvents.length,
+              tasksDone: todayCompletedTasks.length,
+              tasksTotal: todayTasks.length,
+            }}
+            showIndianHolidays={showIndianHolidays}
+            hasMediaBackground={hasMediaBackground}
+          />
+
+          <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            {dataLoading && events.length === 0 && dailyNotes.length === 0 && (
+              <div className="pointer-events-none absolute right-4 top-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-[#3c4043] bg-[#1e1f20]/90 px-3 py-1 text-xs text-[#9aa0a6]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#8ab4f8]" />
+                <span>Syncing…</span>
+              </div>
+            )}
+
+            {viewMode === 'month' ? (
+              <MonthView
+                currentDate={currentDate}
+                selectedDate={selectedDate}
+                occurrencesByDate={occurrencesByDate}
+                notesByDate={notesByDate}
+                tasksByDate={tasksByDate}
+                onSelectDate={handleSelectDate}
+                onEditEvent={openEditEvent}
+                showIndianHolidays={showIndianHolidays}
+                hasMediaBackground={hasMediaBackground}
+              />
+            ) : (
+              <TimeGridView
+                mode={viewMode}
+                currentDate={currentDate}
+                selectedDate={selectedDate}
+                occurrencesByDate={occurrencesByDate}
+                notesByDate={notesByDate}
+                tasksByDate={tasksByDate}
+                onSelectDate={handleSelectDate}
+                onSlotClick={(dateStr, startTime, endTime) =>
+                  openCreateEvent(dateStr, startTime, endTime)
+                }
+                onEditEvent={openEditEvent}
+                showIndianHolidays={showIndianHolidays}
+                hasMediaBackground={hasMediaBackground}
+              />
+            )}
+          </main>
+        </div>
       </div>
 
       {/* Date Workspace Drawer (Calendar + Notes + Voice + Tasks) */}
@@ -1036,6 +1238,8 @@ export function App() {
         onEditEvent={openEditEvent}
         onDeleteEvent={handleDeleteEvent}
         onOpenNightCheckin={() => setNightModalOpen(true)}
+        showIndianHolidays={showIndianHolidays}
+        hasMediaBackground={hasMediaBackground}
       />
 
       {/* Create / Edit Event Modal */}
@@ -1047,6 +1251,7 @@ export function App() {
           onClose={() => setEventModalOpen(false)}
           onSave={handleSaveEvent}
           onDelete={handleDeleteEvent}
+          hasMediaBackground={hasMediaBackground}
         />
       )}
 
@@ -1061,10 +1266,11 @@ export function App() {
           existingNote={todayNote}
           onClose={() => setNightModalOpen(false)}
           onSave={handleSaveNightCheckin}
+          hasMediaBackground={hasMediaBackground}
         />
       )}
 
-      {/* Settings Modal (with Sign Out) */}
+      {/* Settings Modal (with Theme, Indian Holidays toggle & Sign Out) */}
       <SettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
@@ -1075,6 +1281,17 @@ export function App() {
         onTriggerAgniDance={() =>
           fireAgni('hyped', 'Dance time! 🎵🔥', true)
         }
+        themePreset={themePreset}
+        onThemePresetChange={handleThemePresetChange}
+        scrimOpacity={scrimOpacity}
+        onScrimOpacityChange={handleScrimOpacityChange}
+        customMedia={customMedia}
+        onUploadCustomMedia={handleUploadCustomMedia}
+        onResetCustomMedia={handleResetCustomMedia}
+        mediaError={mediaError}
+        hasMediaBackground={hasMediaBackground}
+        showIndianHolidays={showIndianHolidays}
+        onToggleIndianHolidays={handleToggleIndianHolidays}
       />
 
       {/* Animated Fire-Cat AI Assistant ("Agni") */}
