@@ -1,15 +1,10 @@
-export type ThemePreset =
-  | 'default'
-  | 'anime-scenery'
-  | 'clover-sky'
-  | 'custom'
+export type ThemePreset = 'default' | 'custom'
 
 export interface PresetThemeOption {
   id: ThemePreset
   label: string
   subtitle: string
-  mediaType: 'none' | 'video' | 'custom'
-  src?: string
+  mediaType: 'none' | 'custom'
 }
 
 export const THEME_PRESETS: PresetThemeOption[] = [
@@ -20,23 +15,9 @@ export const THEME_PRESETS: PresetThemeOption[] = [
     mediaType: 'none',
   },
   {
-    id: 'anime-scenery',
-    label: 'Anime Scenery',
-    subtitle: 'Looping video',
-    mediaType: 'video',
-    src: '/themes/anime-scenery.mp4',
-  },
-  {
-    id: 'clover-sky',
-    label: 'Clover Sky',
-    subtitle: 'Looping video',
-    mediaType: 'video',
-    src: '/themes/clover-sky.mp4',
-  },
-  {
     id: 'custom',
     label: 'Custom Media',
-    subtitle: 'Photo / GIF / Video',
+    subtitle: 'Photo / GIF / Video from Gallery',
     mediaType: 'custom',
   },
 ]

@@ -49,7 +49,6 @@ import {
   deleteCustomBackground,
   loadCustomBackground,
   saveCustomBackground,
-  THEME_PRESETS,
 } from './lib/themeStorage'
 import type { StoredCustomMedia, ThemePreset } from './lib/themeStorage'
 import type {
@@ -79,18 +78,16 @@ function loadInitialLanguage(): LanguageCode {
   return 'hinglish'
 }
 
-const VALID_PRESETS: ThemePreset[] = [
-  'default',
-  'anime-scenery',
-  'clover-sky',
-  'custom',
-]
+const VALID_PRESETS: ThemePreset[] = ['default', 'custom']
 
 function loadInitialThemePreset(): ThemePreset {
   try {
     const saved = localStorage.getItem(STORAGE_KEYS.themePreset)
     if (saved && VALID_PRESETS.includes(saved as ThemePreset)) {
       return saved as ThemePreset
+    }
+    if (saved && saved !== 'default') {
+      localStorage.setItem(STORAGE_KEYS.themePreset, 'default')
     }
   } catch {
     // ignore storage errors
@@ -361,30 +358,19 @@ export function App() {
   }, [triggerToast])
 
   const activeBackground: ActiveBackground | null = useMemo(() => {
-    if (themePreset === 'default') return null
-    if (themePreset === 'custom') {
-      if (!customMedia || !customMediaUrl) return null
-      return {
-        kind: customMedia.mimeType.startsWith('video/') ? 'video' : 'image',
-        src: customMediaUrl,
-      }
+    if (themePreset !== 'custom' || !customMedia || !customMediaUrl) {
+      return null
     }
-    const found = THEME_PRESETS.find((p) => p.id === themePreset)
-    if (found?.src && found.mediaType === 'video') {
-      return { kind: 'video', src: found.src }
+    return {
+      kind: customMedia.mimeType.startsWith('video/') ? 'video' : 'image',
+      src: customMediaUrl,
     }
-    return null
   }, [themePreset, customMedia, customMediaUrl])
 
   const hasMediaBackground = Boolean(activeBackground)
 
   const handleBackgroundMediaError = useCallback(() => {
-    if (themePreset === 'anime-scenery' || themePreset === 'clover-sky') {
-      const preset = THEME_PRESETS.find((p) => p.id === themePreset)
-      setMediaError(
-        `Could not load ${preset?.src ?? 'preset video'}. Place the .mp4 inside public/themes/ or upload a Custom Media file.`,
-      )
-    } else if (themePreset === 'custom') {
+    if (themePreset === 'custom') {
       setMediaError(
         'Could not play this custom media file. Try another .jpg, .png, .webp, .gif, .mp4, or .webm.',
       )

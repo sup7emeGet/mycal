@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import {
   CalendarHeart,
-  Film,
   Globe,
   Image as ImageIcon,
   LogOut,
@@ -210,9 +209,6 @@ export function SettingsModal({
                 >
                   <div className="flex w-full items-center justify-between gap-1">
                     <span className="truncate text-xs font-medium">{preset.label}</span>
-                    {preset.mediaType === 'video' && (
-                      <Film className="h-3 w-3 shrink-0 text-[#8ab4f8]" />
-                    )}
                     {preset.mediaType === 'custom' && (
                       <Upload className="h-3 w-3 shrink-0 text-amber-300" />
                     )}
@@ -334,15 +330,13 @@ export function SettingsModal({
               aria-checked={showIndianHolidays}
               aria-label="Show Indian Holidays & Festivals"
               onClick={() => onToggleIndianHolidays(!showIndianHolidays)}
-              className={`relative h-6 w-11 shrink-0 rounded-full border transition ${
-                showIndianHolidays
-                  ? 'border-emerald-400/60 bg-emerald-500/80'
-                  : 'border-[#5f6368] bg-[#282a2c]'
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-0 p-0 transition-colors duration-200 ${
+                showIndianHolidays ? 'bg-emerald-500' : 'bg-[#3c4043]'
               }`}
             >
               <span
-                className={`absolute top-0.5 h-4.5 w-4.5 rounded-full bg-white shadow transition-transform ${
-                  showIndianHolidays ? 'translate-x-5' : 'translate-x-0.5'
+                className={`pointer-events-none absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                  showIndianHolidays ? 'translate-x-5' : 'translate-x-0'
                 }`}
               />
             </button>
